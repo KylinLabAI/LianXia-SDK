@@ -1,0 +1,9 @@
+{
+  "written_by": "app-release-doc-publisher",
+  "version": "v0.1.12",
+  "written": [
+    "README.md",
+    "README.zh.md",
+    "user_manual/API_REFERENCE.md"
+  ]
+}

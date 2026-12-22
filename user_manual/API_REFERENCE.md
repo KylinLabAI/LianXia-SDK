@@ -1,4 +1,4 @@
-# LianXia SDK — API Reference (v0.1.0)
+# LianXia SDK — API Reference (v0.1.12)
 
 Language bindings: **TypeScript** (`ts-any`), **Go** (`go-any`), **Swift** (`swift-any`), **Kotlin/Java** (`kotlin-any`), **Rust** (core slices per platform). All bindings are thin wrappers over the Rust C ABI (`lianxia_sdk.h`); JSON in / JSON out, error codes mapped to language exceptions/returns.
 
@@ -13,45 +13,84 @@ Language bindings: **TypeScript** (`ts-any`), **Go** (`go-any`), **Swift** (`swi
 ## Device identity (S6)
 
 - `device_identity_get_or_create(handle)` — stable device identity; persisted through the Storage adapter.
-- `derive_fingerprint(os, serial)` / `get_fingerprint(handle)` — deterministic `lx1-<os>-<sn>` fingerprint.
+- `derive_fingerprint(os, serial)` / `get_fingerprint(handle, platform)` — deterministic `lx1-<os>-<sn>` fingerprint.
 
 ## PoW human-verification (S3)
 
 - `pow_hash(token, salt, nonce)` — deterministic SHA-256 layout hash.
-- `pow_solve(token, salt, difficulty)` — returns the solving nonce.
+- `pow_solve(token, salt, difficulty, max_iterations)` — returns the solving nonce.
 
 ## License (S8)
 
-- `license_init / restore / refresh / evaluate / get_view / activate`
-- `license_request_activation_key(app_slug, plan_id, email, name, phone, payment_method, payment_ref)` — S12 closed loop (submit → poll → delivered key code); blocks while polling.
+- `license_init / set_license_id / restore / refresh / trial_check / evaluate / get_view / activate`
+- `license_request_activation_key(app_slug, plan_id, email, name, phone, payment_method, payment_ref, payment_amount, poll_interval_ms, timeout_ms)` — S12 closed loop (submit → poll → delivered key code); blocks while polling (`0` = defaults: 5s interval / 10min timeout); `payment_amount` is an optional decimal string. The steps are also exported separately: `license_list_plans / license_submit_key_request / license_get_key_request_status`.
 - Signature verification is **fail-closed**: a missing/invalid signature never evaluates as licensed.
-- `license_verify_signature(uuid, app_id, status, expire_at, key_code, platform, signature, public_key_hex)` — pure, no I/O; `LX_ERR_ARG` on missing arguments.
+- `verify_license_signature(license_id, app_id, status, trial_expires_at, fingerprint, key_id, signature_hex, public_key_hex)` — pure, no I/O; `1` valid / `0` invalid / `LX_ERR_ARG` on missing or malformed arguments; `public_key_hex` accepts one 64-char hex key or a comma-separated trust set (any match validates).
+- `license_adopt_rebound(license_id, status, fingerprint, license_signature, key_id)` — adopt a re-bound license returned by `recovery_rebind` / `account_license_rebind`; `license_id` / `status` / `fingerprint` / `license_signature` are required, `key_id` optional. The signature is verified against the trust set and the fingerprint must be this device; the cache is written only on success.
+
+## License recovery (S8, public — credential-free)
+
+Self-service calls against the app's license recovery endpoints. They never carry an app secret; do not log the `email`, `code` or `key_code` arguments.
+
+- `recovery_challenge(app_slug, email)` — request a recovery email challenge (`challenge_id` is returned).
+- `recovery_verify(app_slug, challenge_id, code)` — verify the emailed code.
+- `recovery_keys(app_slug, challenge_id)` — list the recovered key codes.
+- `recovery_rebind(app_slug, challenge_id, key_code, fingerprint)` — rebind a recovered license to this device fingerprint; the returned license document is adopted through `license_adopt_rebound`.
+
+## Account licenses (S8, session-authorized)
+
+Bearer-authorized calls: the signed-in account's formal session token is required. Responses carry no key code, token, app secret or raw `device_sn` field.
+
+- `account_licenses(handle)` — the signed-in account's licenses across all apps: `{"licenses":[{app_id, app_slug, license_id, status, activated_at, expires_at, key_id, reason}]}`.
+- `app_account_licenses(handle, app_slug)` — app-scoped list: `{"licenses":[{license_id, status, activated_at, expires_at, key_id, current_fingerprint, rebindable, reason}]}`. The session token's `app_id` claim must match the requested app, plus `X-App-Id` (taken from the handle's `app_id`).
+- `account_license_rebind(handle, app_slug, license_id, fingerprint, device_sn, os_type)` — rebind an account license to this device; returns the same license-document shape as `recovery_rebind`, verify and adopt it via `license_adopt_rebound`.
 
 ## Session (S7)
 
 - `session_ensure_anonymous(device_sn, os_type)` / `session_ensure_anonymous_with_slider(device_sn, os_type, solution_json)` — registration; slider escalation surfaces `SliderRequiredException` / a `slider_required` envelope (`code: "slider_required"`).
 - `session_restore / session_get_view / session_logout`.
+- Formal auth: `session_register(email, phone, password, display_name)` / `session_login(email, phone, password, app_slug)` / `session_refresh` / `session_get_current_user` (email or phone, NULL otherwise).
+- `session_upgrade_anonymous(email, phone, password, display_name)` (+ `_with_slider` continuation) — upgrades the anonymous session into a full account in place; on a merge into an existing account the local session is cleared.
+- OAuth: `session_oauth_authorize_url(provider)` / `session_oauth_callback(provider, code, state)`.
 
 ## Upgrade (S1)
 
-- `upgrade_init(handle, github_repo, github_token)`
-- `upgrade_check(current_version, platform, channel, fingerprint, force)` — evaluates the newest release; honors force-update floors.
-- `upgrade_download(url, dest_path, progress_cb)` — https-only streamed download.
+- `upgrade_init(handle, github_repo, github_token)` — both optional; consulted after the server's declared sources.
+- `upgrade_check(current_version, platform, channel, fingerprint, force)` — evaluates the newest release (`channel` defaults to `stable`; non-zero `force` bypasses the cache and jitter delay); honors force-update floors.
+- `upgrade_check_orchestrated(current_version, platform, channel, cache_path, github_repo_fallback)` — app-facing check: tiered file cache (a known update is trusted 7 days, `no_update` 1 hour) → server path → GitHub-redirect consumption → network fallback; normalized camelCase result (`action` / `version` / `downloadUrl` / `isForceUpgrade` / …).
+- `upgrade_download(url, dest_path, expected_checksum, progress_cb)` — https-only streamed download into `<dest>.part` with Range resume and sha256 verification; download-level failures return `LX_OK` with `{"ok": false, "error": ...}`.
+
+## Health check
+
+- `health_check(handle)` — unauthenticated, session-independent probe of `GET <base_url>/health`. Sends only `X-App-Id` (never `Authorization` or `X-App-Secret`), is bounded to 5 seconds with no retry, and touches no session/license cache. The success JSON preserves the server fields and adds a derived boolean: `{"status":"ok"|"degraded"|…, "database":"…", "filesystem":"…", "uptime_secs":N, "healthy":true|false}` — `healthy` is true only when `status == "ok"`. Non-2xx responses, malformed bodies and DNS/TLS/timeout failures return `LX_ERR` with the normalized error in `out_err`.
+
+TypeScript binding names: `requestRecoveryChallenge`, `verifyRecoveryChallenge`, `listRecoveredKeys`, `rebindRecoveryLicense`, `listAccountLicenses`, `listAppAccountLicenses`, `rebindAccountLicense`, `checkHealth`.
 
 ## Config (S4/S16)
 
-- `validate_config(cfg_json)` / `resolve_config(handle, baked_json)` — baked > dev precedence; dev sources are rejected for packaged builds (anti-redirect).
+- `validate_config(base_url, app_id, public_key_hex, client_mode, app_secret)` — pure; `client_mode` is `pure_client` (default) or `app_service`; a `pure_client` config carrying `app_secret` fails with a desensitized error.
+- `resolve_config(baked_json, dev_json, is_packaged)` — pure (no handle); baked > dev field-wise precedence; packaged builds ignore the dev doc entirely (anti-redirect); returns the resolved canonical config JSON.
 
 ## Host adapters (S9)
 
 Register **once**, before first use of the handle:
 
-- `storage_set_callbacks(get_fn, set_fn, delete_fn, kind, ctx)` — host Storage backend (`kind`: `memory` / `keychain` / `app-data`). Callbacks stay valid until `client_free`; `ctx` ownership stays with the host (the SDK never frees it).
+- `storage_set_callbacks(get_fn, set_fn, delete_fn, kind, ctx)` — host Storage backend (`kind`: `memory` / `keychain` / `app-data`). Callbacks stay valid until `client_free`; `ctx` ownership stays with the host (the SDK never frees it). The `get` callback returns values allocated with `lianxia_sdk_string_alloc`; the SDK releases them with `lianxia_sdk_string_free`.
 - `log_sink_set_callback(log_fn, ctx)` — metadata-only events (desensitized in the core); never installed → the core stays silent.
+
+## Network calls (L0, JSON in / JSON out)
+
+Single-round-trip endpoints the managers wrap, also exported directly:
+
+- `register_anonymous(device_sn, os_type)` / `register_anonymous_with_slider(device_sn, os_type, solution_json)` — the PoW ticket is acquired internally.
+- `check_license(fingerprint, user_id)` / `anonymous_trial_check(device_id)` / `anonymous_trial_check_with_slider(device_id, solution_json)`.
+- `check_upgrade(current_version, platform, channel, fingerprint)`.
+- `get_crl(app_slug)` — license revocation list.
+- `get_signing_key(app_slug, key_id)` — the app's public signing keys (empty `key_id` returns the current + transition keys).
 
 ## Errors
 
-JSON results return `LX_OK (0)` with `out_json`; failures return a non-zero code with `out_err` (JSON `{"code": ..., "message": ...}`). Language wrappers map codes to `LxException` / `LxError`; `slider_required` maps to `SliderRequiredException`.
+JSON results return `LX_OK (0)` with `out_json`; failures return a non-zero code with `out_err` (JSON `{"code": ..., "message": ...}`): `LX_ERR (1)` operation failed (read `out_err`), `LX_ERR_PANIC (2)` a Rust panic was caught at the FFI boundary, `LX_ERR_ARG (-1)` invalid arguments. Language wrappers map codes to `LxException` / `LxError`; `slider_required` maps to `SliderRequiredException`.
 
 ## Concurrency & memory contract
 

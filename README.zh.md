@@ -8,7 +8,7 @@
 
 ```bash
 # 中央二进制仓库（KylinArtifacts）
-kyart pull --product lianxia --version v0.1.0 --platform ts-any
+kyart pull --product lianxia --version v0.1.12 --platform ts-any
 ```
 
 或从发布页直接下载语言包，解压到项目的 `vendor/lianxia/` 目录 —— 包内布局遵循 Kylin 包标准（`include/`、`lib/<os>-<arch>/`，包根含 `LICENSE` / `README.md` / `lianxia.json`）。
@@ -26,7 +26,11 @@ try (LianXiaClient c = new LianXiaClient(
 }   // close() 释放原生句柄（幂等）
 ```
 
-完整接口面（设备身份 S6、PoW S3、许可证 S8、会话 S7、升级 S1、配置校验 S4/S16、宿主 Storage/LogSink 适配器 S9）见 [API 参考](user_manual/API_REFERENCE.md)。
+完整接口面（设备身份 S6、PoW S3、许可证 S8 与许可证找回、会话 S7、账号许可证、升级 S1、配置校验 S4/S16、健康检查及宿主 Storage/LogSink 适配器 S9）见 [API 参考](user_manual/API_REFERENCE.md)。
+
+## 应用凭证
+
+创建应用时，管理后台会**一次性**展示应用的 `app_id`、`app_secret` 与签名公钥 —— 服务端只保存 `app_secret` 的 Argon2 哈希，因此该密钥之后无法再次读取。如果错过了这次弹窗，应用管理员可在应用详情页的凭证卡片点击"重新生成密钥"：旧密钥立即失效，新密钥只展示一次，`app_id` 与签名公钥保持不变。每次重新生成都会记录一条 `app_credentials.regenerate` 审计事件。
 
 ## 许可
 
