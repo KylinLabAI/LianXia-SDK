@@ -10,7 +10,7 @@ Pick your language bundle from the [latest release](https://github.com/KylinLabA
 
 ```bash
 # central binary store (KylinArtifacts)
-kyart pull --product lianxia --version v0.1.12 --platform ts-any
+kyart pull --product lianxia --version v0.1.13 --platform ts-any
 ```
 
 Or download the bundle directly from the release page and extract it into your project's `vendor/lianxia/` — the archive layout follows the Kylin package standard (`include/`, `lib/<os>-<arch>/`, root `LICENSE` / `README.md` / `lianxia.json`).
@@ -35,11 +35,15 @@ const client = new LianXiaClient({ baseUrl, appId });  // JSON in / JSON out
 powHash(token, salt, nonce);           // deterministic PoW layout hash
 ```
 
-See the [API reference](user_manual/API_REFERENCE.md) for the full surface: device identity (S6), PoW (S3), license (S8) and license recovery, session (S7), account licenses, upgrade (S1), config validation (S4/S16), health check, and the host Storage/LogSink adapters (S9).
+See the [API reference](user_manual/API_REFERENCE.md) for the full surface: device identity (S6), PoW (S3), license (S8) and license recovery, session (S7), account licenses, service instances, upgrade (S1), config validation (S4/S16), health check, and the host Storage/LogSink adapters (S9).
 
 ## App credentials / 应用凭证
 
 The admin console shows an app's `app_id`, `app_secret`, and signing public key **once** when the app is created — the server stores only the `app_secret`'s Argon2 hash, so the secret can never be read back. If the one-time dialog was missed, the owning AppAdmin can regenerate the secret from the app detail page's credential card (`重新生成密钥`): the old secret stops working immediately, the new secret is shown only once, and the `app_id` and signing public key do not change. Every regeneration records an `app_credentials.regenerate` audit event.
+
+## Service instances / 服务实例
+
+Self-hosted service deployments do not hold the app-level `app_secret`. An AppAdmin issues a one-time, app-bound bootstrap code (valid 24 hours, single use) — from the app detail page's **Service Instances** (`服务实例`) tab or with app credentials — and the deployment redeems it once on first boot with its stable `device_sn` (`bootstrapServiceInstance`). The response returns the instance credential (`instance_id` / `instance_secret`, bound to the installation fingerprint) only once; store it in the deployment's secret store immediately. Licensing calls then authenticate with `X-Instance-Id` + `X-Instance-Secret` instead of `X-App-Secret` (`checkLicenseForInstance` / `activateLicenseForInstance`); the Rust SDK mirrors the same surface. Registered instances can be listed, rotated (the previous credential stays valid during a 7-day overlap), and revoked from the console or the management API.
 
 ## Verification / 校验
 

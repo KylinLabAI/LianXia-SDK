@@ -1,4 +1,4 @@
-# LianXia SDK — API Reference (v0.1.12)
+# LianXia SDK — API Reference (v0.1.13)
 
 Language bindings: **TypeScript** (`ts-any`), **Go** (`go-any`), **Swift** (`swift-any`), **Kotlin/Java** (`kotlin-any`), **Rust** (core slices per platform). All bindings are thin wrappers over the Rust C ABI (`lianxia_sdk.h`); JSON in / JSON out, error codes mapped to language exceptions/returns.
 
@@ -62,9 +62,22 @@ Bearer-authorized calls: the signed-in account's formal session token is require
 
 ## Health check
 
-- `health_check(handle)` — unauthenticated, session-independent probe of `GET <base_url>/health`. Sends only `X-App-Id` (never `Authorization` or `X-App-Secret`), is bounded to 5 seconds with no retry, and touches no session/license cache. The success JSON preserves the server fields and adds a derived boolean: `{"status":"ok"|"degraded"|…, "database":"…", "filesystem":"…", "uptime_secs":N, "healthy":true|false}` — `healthy` is true only when `status == "ok"`. Non-2xx responses, malformed bodies and DNS/TLS/timeout failures return `LX_ERR` with the normalized error in `out_err`.
+- `health_check(handle)` — unauthenticated, session-independent probe of `GET <base_url>/health`. Sends only `X-App-Id` (never `Authorization` or `X-App-Secret`), is bounded to 5 seconds with no retry, and touches no session/license cache. The success JSON preserves the server fields and adds a derived boolean: `{"status":"ok"|"degraded"|…, "database":"…", "filesystem":"…", "uptime_secs":N, "server_version":"…", "server_git_sha":"…", "healthy":true|false}` — `server_version` and `server_git_sha` are the server binary's compiled version and the short source commit baked into the release image (`unknown` when not injected); `healthy` is true only when `status == "ok"`. Non-2xx responses, malformed bodies and DNS/TLS/timeout failures return `LX_ERR` with the normalized error in `out_err`.
 
 TypeScript binding names: `requestRecoveryChallenge`, `verifyRecoveryChallenge`, `listRecoveredKeys`, `rebindRecoveryLicense`, `listAccountLicenses`, `listAppAccountLicenses`, `rebindAccountLicense`, `checkHealth`.
+
+## Service instances (self-hosted deployments)
+
+A self-hosted Layer 2 deployment does not hold the app-level `app_secret`: it gets its own fingerprint-bound instance credential and authenticates licensing calls with `X-Instance-Id` + `X-Instance-Secret` (plus `X-App-Id`) instead of `X-App-Secret`; no `Authorization: Bearer` header is sent. The plaintext `instance_secret` is returned only once — persist it in the deployment's secret store immediately and never log it. Copying the credential to another installation fails with `401`.
+
+- `bootstrapServiceInstance(baseUrl, slug, { code, device_sn })` — redeem a one-time, app-bound bootstrap code (valid 24 hours, single use) for a fresh installation; returns `InstanceCredential { instance_id, device_id, fingerprint, instance_secret }`. The derived identity is `device_id = sha256("{deviceSn}:service")` and `fingerprint = lx1-service-{deviceSn}`.
+- `registerServiceInstance(baseUrl, slug, { appId, appSecret }, { device_sn, display_name?, owner_user_id? })` — AppAdmin-side registration (automation): the app secret stays on the AppAdmin side, only the returned one-time credential reaches the deployment.
+- `checkLicenseForInstance(baseUrl, appId, credential, fingerprint, userId?)` — `POST /licensing/check` with the instance credential; `fingerprint` must be the credential's registered installation fingerprint.
+- `activateLicenseForInstance(baseUrl, appId, credential, fingerprint, keyCode, userId?)` — `POST /licensing/activate` with the instance credential.
+
+Rust mirrors the same surface: `bootstrap_service_instance`, `register_service_instance`, `check_license_for_instance`, `activate_license_for_instance`.
+
+Server-side management (AppAdmin session or app credentials): `POST /api/v1/apps/{slug}/service-instances/bootstrap-codes` issues a one-time code (`display_name` / `owner_user_id` optional; returns `code` and `expires_at`), `POST /api/v1/apps/{slug}/service-instances/bootstrap` redeems it, `POST /api/v1/apps/{slug}/service-instances/register` registers an instance directly, `GET /api/v1/apps/{slug}/service-instances` lists instances (no secret fields), `POST /api/v1/apps/{slug}/service-instances/{instance_id}/rotate` rotates the credential (the previous credential stays valid during a 7-day overlap window), and `DELETE /api/v1/apps/{slug}/service-instances/{instance_id}` revokes the instance. The admin console exposes the same flow in the app detail page's **Service Instances** (`服务实例`) tab.
 
 ## Config (S4/S16)
 
