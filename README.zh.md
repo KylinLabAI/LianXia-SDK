@@ -8,7 +8,7 @@
 
 ```bash
 # 中央二进制仓库（KylinArtifacts）
-kyart pull --product lianxia --version v0.1.13 --platform ts-any
+kyart pull --product lianxia --version v0.1.14 --platform ts-any
 ```
 
 或从发布页直接下载语言包，解压到项目的 `vendor/lianxia/` 目录 —— 包内布局遵循 Kylin 包标准（`include/`、`lib/<os>-<arch>/`，包根含 `LICENSE` / `README.md` / `lianxia.json`）。

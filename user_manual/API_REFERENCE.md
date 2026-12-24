@@ -1,4 +1,4 @@
-# LianXia SDK — API Reference (v0.1.13)
+# LianXia SDK — API Reference (v0.1.14)
 
 Language bindings: **TypeScript** (`ts-any`), **Go** (`go-any`), **Swift** (`swift-any`), **Kotlin/Java** (`kotlin-any`), **Rust** (core slices per platform). All bindings are thin wrappers over the Rust C ABI (`lianxia_sdk.h`); JSON in / JSON out, error codes mapped to language exceptions/returns.
 
@@ -96,7 +96,7 @@ Register **once**, before first use of the handle:
 Single-round-trip endpoints the managers wrap, also exported directly:
 
 - `register_anonymous(device_sn, os_type)` / `register_anonymous_with_slider(device_sn, os_type, solution_json)` — the PoW ticket is acquired internally.
-- `check_license(fingerprint, user_id)` / `anonymous_trial_check(device_id)` / `anonymous_trial_check_with_slider(device_id, solution_json)`.
+- `check_license(fingerprint, user_id)` / `anonymous_trial_check(device_id)` / `anonymous_trial_check_with_slider(device_id, solution_json)`. The `/licensing/check` response carries `license_id` (the authoritative id bound by the signature) alongside `status`, `license_signature` and `key_id`, so clients can rebuild the canonical message `{license_id}|{app_id}|{status}|{trial_expires_at}|{fingerprint}|{key_id}` and verify `license_signature` offline with `verify_license_signature`; responses with no license row (trial disabled) omit the field.
 - `check_upgrade(current_version, platform, channel, fingerprint)`.
 - `get_crl(app_slug)` — license revocation list.
 - `get_signing_key(app_slug, key_id)` — the app's public signing keys (empty `key_id` returns the current + transition keys).
