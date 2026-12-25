@@ -1,4 +1,4 @@
-# LianXia SDK — API Reference (v0.1.14)
+# LianXia SDK — API Reference (v0.1.15)
 
 Language bindings: **TypeScript** (`ts-any`), **Go** (`go-any`), **Swift** (`swift-any`), **Kotlin/Java** (`kotlin-any`), **Rust** (core slices per platform). All bindings are thin wrappers over the Rust C ABI (`lianxia_sdk.h`); JSON in / JSON out, error codes mapped to language exceptions/returns.
 
@@ -77,7 +77,7 @@ A self-hosted Layer 2 deployment does not hold the app-level `app_secret`: it ge
 
 Rust mirrors the same surface: `bootstrap_service_instance`, `register_service_instance`, `check_license_for_instance`, `activate_license_for_instance`.
 
-Server-side management (AppAdmin session or app credentials): `POST /api/v1/apps/{slug}/service-instances/bootstrap-codes` issues a one-time code (`display_name` / `owner_user_id` optional; returns `code` and `expires_at`), `POST /api/v1/apps/{slug}/service-instances/bootstrap` redeems it, `POST /api/v1/apps/{slug}/service-instances/register` registers an instance directly, `GET /api/v1/apps/{slug}/service-instances` lists instances (no secret fields), `POST /api/v1/apps/{slug}/service-instances/{instance_id}/rotate` rotates the credential (the previous credential stays valid during a 7-day overlap window), and `DELETE /api/v1/apps/{slug}/service-instances/{instance_id}` revokes the instance. The admin console exposes the same flow in the app detail page's **Service Instances** (`服务实例`) tab.
+Server-side management (AppAdmin session or app credentials): `POST /api/v1/apps/{slug}/service-instances/bootstrap-codes` issues a one-time code (`display_name` / `owner_user_id` optional; returns `code` and `expires_at`), `POST /api/v1/apps/{slug}/service-instances/bootstrap` redeems it, `POST /api/v1/apps/{slug}/service-instances/register` registers an instance directly, `GET /api/v1/apps/{slug}/service-instances` lists instances (no secret fields), `POST /api/v1/apps/{slug}/service-instances/{instance_id}/rotate` rotates the credential (the previous credential stays valid during a 7-day overlap window), and `DELETE /api/v1/apps/{slug}/service-instances/{instance_id}` revokes the instance. The admin console exposes the same flow in the app detail page's **Service Instances** (`服务实例`) tab. The app's license list and activation-key list also show a **Service Instance** (`服务实例`) column attributing each license or redeemed key to the instance credential behind its device key — the instance's display name, or an abbreviated instance id (full UUID on hover) when it has none; the API responses carry the same attribution as optional `instance_id` / `instance_name` fields (omitted for unused or voided keys and non-instance devices), while the account columns keep showing only bound account identity.
 
 ## Config (S4/S16)
 

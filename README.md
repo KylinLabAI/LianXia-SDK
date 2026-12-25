@@ -10,7 +10,7 @@ Pick your language bundle from the [latest release](https://github.com/KylinLabA
 
 ```bash
 # central binary store (KylinArtifacts)
-kyart pull --product lianxia --version v0.1.14 --platform ts-any
+kyart pull --product lianxia --version v0.1.15 --platform ts-any
 ```
 
 Or download the bundle directly from the release page and extract it into your project's `vendor/lianxia/` — the archive layout follows the Kylin package standard (`include/`, `lib/<os>-<arch>/`, root `LICENSE` / `README.md` / `lianxia.json`).
