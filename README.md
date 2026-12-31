@@ -10,12 +10,12 @@ Pick your language bundle from the [latest release](https://github.com/KylinLabA
 
 ```bash
 # central binary store (KylinArtifacts)
-kyart pull --product lianxia --version v0.1.16 --platform ts-any
+kyart pull --product lianxia --version v0.1.17 --platform ts-any
 ```
 
 Or download the bundle directly from the release page and extract it into your project's `vendor/lianxia/` — the archive layout follows the Kylin package standard (`include/`, `lib/<os>-<arch>/`, root `LICENSE` / `README.md` / `lianxia.json`).
 
-**iOS Simulator:** the release assets ship the device `ios-arm64` static core only. Simulator builds link the `ios-sim-arm64` CI slice (`<product>-<version>-ios-sim-arm64.slices.tar.gz`, built with `IPHONEOS_DEPLOYMENT_TARGET=15.0`) from the KylinArtifacts CI-slice channel — see the Flutter SDK README (`sdk/flutter/README.md`) for the static-load recipe.
+**iOS Simulator / Android emulator:** the installable packages ship the device cores (`ios-arm64`, `android-arm64`). Official releases also publish verification-only CI slices — `ios-sim-arm64` (Apple Silicon simulators), `ios-sim-x64` (Intel simulators) and `android-x64` (x86_64 emulator images) — as `<product>-<version>-<platform>.slices.tar.gz` on the release page and in the KylinArtifacts CI-slice channel (`kyart slice --check`). See the Flutter SDK README (`sdk/flutter/README.md`) for the architecture-aware static-load recipe.
 
 ## Quick start / 快速开始
 

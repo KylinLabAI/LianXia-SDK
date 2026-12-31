@@ -1,4 +1,4 @@
-# LianXia SDK — API Reference (v0.1.16)
+# LianXia SDK — API Reference (v0.1.17)
 
 Language bindings: **TypeScript** (`ts-any`), **Go** (`go-any`), **Swift** (`swift-any`), **Kotlin/Java** (`kotlin-any`), **Rust** (core slices per platform). All bindings are thin wrappers over the Rust C ABI (`lianxia_sdk.h`); JSON in / JSON out, error codes mapped to language exceptions/returns.
 
